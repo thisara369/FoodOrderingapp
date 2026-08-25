@@ -9,6 +9,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.example.e_commercefoodordering.core.utils.rememberViewModel
 import com.example.e_commercefoodordering.domain.repository.IAuthRepository
 import com.example.e_commercefoodordering.domain.repository.IFoodRepository
 import com.example.e_commercefoodordering.domain.repository.IOrderRepository
@@ -97,10 +98,12 @@ fun AppNavGraph(
             )
         ) { backStackEntry ->
             val foodId = backStackEntry.arguments?.getString("foodId") ?: ""
-            val detailViewModel = ProductDetailViewModel(
-                foodId = foodId,
-                foodRepository = foodRepository
-            )
+            val detailViewModel = rememberViewModel {
+                ProductDetailViewModel(
+                    foodId = foodId,
+                    foodRepository = foodRepository
+                )
+            }
             ProductDetailScreen(
                 viewModel = detailViewModel,
                 cartViewModel = cartViewModel,
@@ -110,10 +113,12 @@ fun AppNavGraph(
 
         // Checkout Route
         composable(Screen.Checkout.route) {
-            val checkoutViewModel = CheckoutViewModel(
-                orderRepository = orderRepository,
-                currentUser = currentUser
-            )
+            val checkoutViewModel = rememberViewModel {
+                CheckoutViewModel(
+                    orderRepository = orderRepository,
+                    currentUser = currentUser
+                )
+            }
             CheckoutScreen(
                 checkoutViewModel = checkoutViewModel,
                 cartViewModel = cartViewModel,

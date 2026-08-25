@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.rememberNavController
 import com.example.e_commercefoodordering.core.theme.FoodOrderingTheme
+import com.example.e_commercefoodordering.core.utils.rememberViewModel
 import com.example.e_commercefoodordering.data.repository.AuthRepositoryImpl
 import com.example.e_commercefoodordering.data.repository.FoodRepositoryImpl
 import com.example.e_commercefoodordering.data.repository.OrderRepositoryImpl
@@ -60,18 +61,4 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-}
-
-@Suppress("UNCHECKED_CAST")
-@androidx.compose.runtime.Composable
-inline fun <reified VM : ViewModel> rememberViewModel(
-    crossinline factory: () -> VM
-): VM {
-    return androidx.lifecycle.viewmodel.compose.viewModel(
-        factory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return factory() as T
-            }
-        }
-    )
 }
