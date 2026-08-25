@@ -213,7 +213,6 @@ fun ProductDetailScreen(
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = (-20).dp)
             ) {
                 Column(
                     modifier = Modifier

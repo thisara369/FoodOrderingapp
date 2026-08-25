@@ -59,6 +59,12 @@ class AuthRepositoryImpl : IAuthRepository {
     }
 
     override fun isUserLoggedIn(): Boolean = _currentUser.value != null
+
+    override suspend fun updateUser(user: User): Result<User> {
+        delay(300)
+        _currentUser.value = user
+        return Result.success(user)
+    }
 }
 
 class FoodRepositoryImpl : IFoodRepository {

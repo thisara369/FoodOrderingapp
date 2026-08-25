@@ -17,8 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForwardIos
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.HelpOutline
@@ -26,17 +27,22 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +65,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.example.e_commercefoodordering.core.components.CustomTextField
+import com.example.e_commercefoodordering.core.components.PrimaryButton
 import com.example.e_commercefoodordering.core.theme.Primary
 import com.example.e_commercefoodordering.core.theme.SuccessGreen
 import com.example.e_commercefoodordering.core.util.Formatter
@@ -75,9 +83,12 @@ fun ProfileScreen(
 ) {
     val currentUser by profileViewModel.currentUser.collectAsState()
     val orders by profileViewModel.orders.collectAsState()
+    val uiState by profileViewModel.uiState.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     if (showLogoutDialog) {
+        // ... (existing AlertDialog code remains same)
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             title = { Text("Log Out", fontWeight = FontWeight.Bold) },
@@ -107,9 +118,28 @@ fun ProfileScreen(
                 title = {
                     Text("My Profile", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                 },
+                actions = {
+                    if (uiState.isEditing) {
+                        IconButton(onClick = profileViewModel::cancelEditing, enabled = !uiState.isLoading) {
+                            Icon(imageVector = Icons.Default.Close, contentDescription = "Cancel")
+                        }
+                        IconButton(onClick = profileViewModel::saveChanges, enabled = !uiState.isLoading) {
+                            if (uiState.isLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(imageVector = Icons.Default.Save, contentDescription = "Save", tint = Primary)
+                            }
+                        }
+                    } else {
+                        IconButton(onClick = profileViewModel::startEditing) {
+                            Icon(imageVector = Icons.Default.Edit, contentDescription = "Edit Profile")
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         LazyColumn(
@@ -119,6 +149,24 @@ fun ProfileScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Error Message
+            if (uiState.error != null) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = uiState.error!!,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+
             // User Info Header Card
             item {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -127,50 +175,83 @@ fun ProfileScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(currentUser?.imageRes ?: currentUser?.avatarUrl)
-                                .crossfade(true)
-                                .build(),
-                            contentDescription = "User Avatar",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(70.dp)
-                                .clip(CircleShape)
-                        )
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(currentUser?.imageRes ?: currentUser?.avatarUrl)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = "User Avatar",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(70.dp)
+                                    .clip(CircleShape)
+                            )
 
-                        Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(16.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = currentUser?.name ?: "Alex Johnson",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                            if (uiState.isEditing) {
+                                CustomTextField(
+                                    value = uiState.editedName,
+                                    onValueChange = profileViewModel::onNameChange,
+                                    label = "Full Name",
+                                    leadingIcon = Icons.Default.Person,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !uiState.isLoading
+                                )
+                            } else {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = currentUser?.name ?: "Alex Johnson",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = currentUser?.email ?: "user@example.com",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        if (uiState.isEditing) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            CustomTextField(
+                                value = uiState.editedPhone,
+                                onValueChange = profileViewModel::onPhoneChange,
+                                label = "Phone Number",
+                                leadingIcon = Icons.Default.Phone,
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !uiState.isLoading
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = currentUser?.email ?: "user@example.com",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = currentUser?.phone ?: "+1 (555) 234-5678",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        } else {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Phone,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = currentUser?.phone ?: "+1 (555) 234-5678",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Delivery Address Quick Info Card
+            // Delivery Address Card
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -179,16 +260,36 @@ fun ProfileScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp))
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = Primary,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Saved Delivery Address", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Saved Delivery Address",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = currentUser?.address ?: "742 Evergreen Terrace, Springfield, OR",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        if (uiState.isEditing) {
+                            CustomTextField(
+                                value = uiState.editedAddress,
+                                onValueChange = profileViewModel::onAddressChange,
+                                label = "Address",
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !uiState.isLoading
+                            )
+                        } else {
+                            Text(
+                                text = currentUser?.address ?: "742 Evergreen Terrace, Springfield, OR",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

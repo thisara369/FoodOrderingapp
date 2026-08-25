@@ -13,6 +13,7 @@ interface IAuthRepository {
     suspend fun signUp(name: String, email: String, password: String): Result<User>
     suspend fun signOut()
     fun isUserLoggedIn(): Boolean
+    suspend fun updateUser(user: User): Result<User>
 }
 
 interface IFoodRepository {
